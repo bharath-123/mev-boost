@@ -199,6 +199,15 @@ func TestWebserverMaxHeaderSize(t *testing.T) {
 	backend.boost.srv.Close()
 }
 
+func TestTestHandler(t *testing.T) {
+	backend := newTestBackend(t, 1, time.Second)
+	rr := backend.request(t, http.MethodGet, params.PathTest, nil, nil)
+
+	require.Equal(t, http.StatusNotFound, rr.Code)
+	require.Equal(t, MediaTypeJSON, rr.Header().Get(HeaderContentType))
+	require.JSONEq(t, `{"code":404,"message":"not found"}`, rr.Body.String())
+}
+
 func TestStatus(t *testing.T) {
 	t.Run("At least one relay is available", func(t *testing.T) {
 		header := make(http.Header)

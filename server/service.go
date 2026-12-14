@@ -187,6 +187,8 @@ func (m *BoostService) getRouter() http.Handler {
 	r.HandleFunc(params.PathSubmitBuilderPreferences, m.handleSubmitBuilderPreferences).Methods(http.MethodPost)
 	r.HandleFunc(params.PathSubmitSignedBeaconBlock, m.handleSubmitSignedBeaconBlock).Methods(http.MethodPost)
 
+	r.HandleFunc(params.PathTest, m.handleTest).Methods(http.MethodGet)
+
 	r.Use(mux.CORSMethodMiddleware(r))
 	loggedRouter := httplogger.LoggingMiddlewareLogrus(m.log, r)
 	return loggedRouter
@@ -243,6 +245,11 @@ func (m *BoostService) startBidCacheCleanupTask() {
 
 func (m *BoostService) handleRoot(w http.ResponseWriter, _ *http.Request) {
 	m.respondOK(w, nilResponse)
+}
+
+// handleTest always responds with a 404 Not Found error.
+func (m *BoostService) handleTest(w http.ResponseWriter, _ *http.Request) {
+	m.respondError(w, http.StatusNotFound, "not found")
 }
 
 // handleStatus sends calls to the status endpoint of every relay.

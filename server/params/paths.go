@@ -13,4 +13,7 @@ const (
 	PathGetExecutionPayloadBid   = "/eth/v1/builder/execution_payload_bid/{slot:[0-9]+}/{parent_hash:0x[a-fA-F0-9]+}/{parent_root:0x[a-fA-F0-9]+}/{proposer_pubkey:0x[a-fA-F0-9]+}"
 	PathSubmitBuilderPreferences = "/eth/v1/builder/builder_preferences/{proposer_pubkey:0x[a-fA-F0-9]+}"
 	PathSubmitSignedBeaconBlock  = "/eth/v1/builder/beacon_blocks"
+
+	// PathTest always responds with 404 Not Found.
+	PathTest = "/eth/v1/builder/test"
 )
