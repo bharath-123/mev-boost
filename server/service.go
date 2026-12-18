@@ -81,6 +81,7 @@ type BoostService struct {
 	relayConfigs []types.RelayConfig
 	muxMap       config.MuxMap
 	delegateKey  *gloasAPI.DelegateKey
+	payments     paymentCaps
 	log          *logrus.Entry
 	srv          *http.Server
 	relayCheck   bool
@@ -112,6 +113,9 @@ type BoostService struct {
 func NewBoostService(opts BoostServiceOpts) (*BoostService, error) {
 	if len(opts.RelayConfigs) == 0 {
 		return nil, errNoRelays
+	}
+	if err := validateDelegateRelays(opts.DelegateKey, opts.RelayConfigs, opts.MuxMap); err != nil {
+		return nil, err
 	}
 
 	builderSigningDomain, err := ComputeDomain(ssz.DomainTypeAppBuilder, opts.GenesisForkVersionHex, phase0.Root{}.String())
@@ -565,7 +569,10 @@ func (m *BoostService) CheckRelays() int {
 }
 
 // UpdateConfig rotates the signer together with its relay and mux settings.
-func (m *BoostService) UpdateConfig(relayConfigs []types.RelayConfig, timeoutGetHeaderMs, lateInSlotTimeMs uint64, muxMap config.MuxMap, key *gloasAPI.DelegateKey) {
+func (m *BoostService) UpdateConfig(relayConfigs []types.RelayConfig, timeoutGetHeaderMs, lateInSlotTimeMs uint64, muxMap config.MuxMap, key *gloasAPI.DelegateKey) error {
+	if err := validateDelegateRelays(key, relayConfigs, muxMap); err != nil {
+		return err
+	}
 	m.relayConfigsLock.Lock()
 	defer m.relayConfigsLock.Unlock()
 
@@ -574,6 +581,7 @@ func (m *BoostService) UpdateConfig(relayConfigs []types.RelayConfig, timeoutGet
 	m.lateInSlotTimeMs = lateInSlotTimeMs
 	m.muxMap = muxMap
 	m.delegateKey = key
+	return nil
 }
 
 // GetConfigForValidator returns the relay configs and timeouts for a given validator pubkey.

@@ -139,7 +139,9 @@ func start(_ context.Context, cmd *cli.Command) error {
 				log.Error("merged config has no relays (neither from CLI nor config file), keeping old config")
 				return
 			}
-			service.UpdateConfig(mergedConfigs, newConfig.TimeoutGetHeaderMs, newConfig.LateInSlotTimeMs, newConfig.MuxMap, newConfig.DelegateKey)
+			if err := service.UpdateConfig(mergedConfigs, newConfig.TimeoutGetHeaderMs, newConfig.LateInSlotTimeMs, newConfig.MuxMap, newConfig.DelegateKey); err != nil {
+				log.WithError(err).Error("invalid delegate configuration, keeping old config")
+			}
 		})
 	}
 
