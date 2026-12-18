@@ -14,6 +14,7 @@ import (
 	"github.com/flashbots/mev-boost/config"
 	"github.com/flashbots/mev-boost/server"
 	serverTypes "github.com/flashbots/mev-boost/server/types"
+	"github.com/flashbots/mev-boost/server/types/gloas"
 	"github.com/sirupsen/logrus"
 	"github.com/urfave/cli/v3"
 )
@@ -31,6 +32,7 @@ const (
 )
 
 type RelaySetupResult struct {
+	DelegateKey        *gloas.DelegateKey
 	RelayConfigs       []serverTypes.RelayConfig
 	MuxMap             config.MuxMap
 	MinBid             types.U256Str
@@ -92,6 +94,7 @@ func start(_ context.Context, cmd *cli.Command) error {
 		ListenAddr:               listenAddr,
 		RelayConfigs:             relaySetup.RelayConfigs,
 		MuxMap:                   relaySetup.MuxMap,
+		DelegateKey:              relaySetup.DelegateKey,
 		GenesisForkVersionHex:    genesisForkVersion,
 		GenesisTime:              genesisTime,
 		RelayCheck:               relaySetup.RelayCheck,
@@ -132,7 +135,7 @@ func start(_ context.Context, cmd *cli.Command) error {
 				log.Error("merged config has no relays (neither from CLI nor config file), keeping old config")
 				return
 			}
-			service.UpdateConfig(mergedConfigs, newConfig.TimeoutGetHeaderMs, newConfig.LateInSlotTimeMs, newConfig.MuxMap)
+			service.UpdateConfig(mergedConfigs, newConfig.TimeoutGetHeaderMs, newConfig.LateInSlotTimeMs, newConfig.MuxMap, newConfig.DelegateKey)
 		})
 	}
 
@@ -166,6 +169,7 @@ func setupRelays(cmd *cli.Command) (*RelaySetupResult, error) {
 	// load configuration via config file
 	var configMap map[string]serverTypes.RelayConfig
 	var muxMap config.MuxMap
+	var key *gloas.DelegateKey
 	var timeoutGetHeaderMs uint64 = 950
 	var lateInSlotTimeMs uint64 = 2000
 	if cmd.IsSet(relayConfigFlag.Name) {
@@ -180,6 +184,7 @@ func setupRelays(cmd *cli.Command) (*RelaySetupResult, error) {
 		timeoutGetHeaderMs = configResult.TimeoutGetHeaderMs
 		lateInSlotTimeMs = configResult.LateInSlotTimeMs
 		muxMap = configResult.MuxMap
+		key = configResult.DelegateKey
 	}
 	relayConfigs, err := MergeRelayConfigs(relays, configMap)
 	if err != nil {
@@ -210,6 +215,7 @@ func setupRelays(cmd *cli.Command) (*RelaySetupResult, error) {
 	return &RelaySetupResult{
 		RelayConfigs:       relayConfigs,
 		MuxMap:             muxMap,
+		DelegateKey:        key,
 		MinBid:             *relayMinBidWei,
 		RelayCheck:         cmd.Bool(relayCheckFlag.Name),
 		TimeoutGetHeaderMs: timeoutGetHeaderMs,
