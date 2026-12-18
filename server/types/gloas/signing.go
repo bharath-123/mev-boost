@@ -18,7 +18,19 @@ func Verify(signed *builderApiGloas.SignedBuilderRequestAuth, pubkey phase0.BLSP
 	if err != nil {
 		return false, err
 	}
-	return bls.VerifySignatureBytes(root[:], signed.Signature[:], pubkey[:])
+	pk, err := bls.PublicKeyFromBytes(pubkey[:])
+	if err != nil {
+		return false, err
+	}
+	// A pairing check alone accepts the identity key with an identity signature.
+	if pk.IsInfinity() {
+		return false, nil
+	}
+	sig, err := bls.SignatureFromBytes(signed.Signature[:])
+	if err != nil {
+		return false, err
+	}
+	return bls.VerifySignature(sig, pk, root[:])
 }
 
 func signingRoot(auth *builderApiGloas.BuilderRequestAuth, domain phase0.Domain) (phase0.Root, error) {

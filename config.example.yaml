@@ -1,6 +1,15 @@
 # Example configuration for mev-boost
 # This file can be passed to mev-boost using the -config flag: ./mev-boost -config config.yaml
-# the configuration supports hot-reloading, changes to this file will be automatically applied without restarts
+# With -watch-config, edits to this YAML reload the configuration without a restart.
+
+# Optional Gloas delegate. Use a dedicated, unfunded BLS key, NEVER a validator key.
+# Omit this section for direct routing (one VC entry per relay, repeating the
+# MEV-Boost URL with each relay's auth_data). Only the YAML is watched: stage
+# the new files first, then update the paths and pinned public key together.
+# delegate_key:
+#   pubkey: "0x<96 hex digits>"
+#   keystore: /run/secrets/keystore.json  # EIP-2335 version 4
+#   password: /run/secrets/password      # file path, not the password
 
 # Timeout in milliseconds for get_header requests to relays.
 # This value should be less then the timeout on the CL, since 
