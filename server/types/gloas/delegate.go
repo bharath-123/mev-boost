@@ -11,6 +11,16 @@ import (
 	"github.com/flashbots/go-boost-utils/bls"
 )
 
+const (
+	delegateMarker = "?delegate="
+	suffixSize     = len(delegateMarker) + 2 + 2*bls.PublicKeyLength + len("&signature=0x") + 2*bls.SignatureLength
+)
+
+var (
+	ErrInvalidDelegation = errors.New("invalid proposer delegation")
+	ErrAmbiguousRelay    = errors.New("relay auth data conflicts with delegation")
+)
+
 // DelegateKey is immutable so outstanding requests can finish during rotation.
 type DelegateKey struct {
 	secret bls.SecretKey
@@ -32,11 +42,6 @@ func NewDelegateKey(raw []byte) (*DelegateKey, error) {
 
 func (k *DelegateKey) PublicKey() phase0.BLSPubKey { return k.public }
 
-var (
-	ErrInvalidDelegation = errors.New("invalid proposer delegation")
-	ErrAmbiguousRelay    = errors.New("relay auth data conflicts with delegation")
-)
-
 // Delegation binds one verified proposer authorization to its slot and domain.
 type Delegation struct {
 	key       *DelegateKey
@@ -56,10 +61,7 @@ func (k *DelegateKey) Authorize(auth *builderApiGloas.SignedBuilderRequestAuth, 
 	return &Delegation{key: k, slot: auth.Message.Slot, signature: auth.Signature, domain: domain}, nil
 }
 
-const delegateMarker = "?delegate="
-
 func (k *DelegateKey) ValidateRelay(prefix string) error {
-	const suffixSize = len(delegateMarker) + 2 + 2*bls.PublicKeyLength + len("&signature=0x") + 2*bls.SignatureLength
 	switch {
 	case prefix == "":
 		return ErrEmptyAuthData
