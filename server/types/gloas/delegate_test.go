@@ -13,7 +13,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Commit-Boost v0.12.1-rc1 delegated_auth::shared_vector, also used by Helix.
 func TestDelegatedHoodiVector(t *testing.T) {
 	const fixtures = "../../../testdata/delegated_auth/"
 	proposerJSON, err := os.ReadFile(fixtures + "proposer-auth.json")
