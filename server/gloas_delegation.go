@@ -11,6 +11,7 @@ import (
 	"sync"
 
 	builderApiGloas "github.com/attestantio/go-builder-client/api/gloas"
+	"github.com/attestantio/go-eth2-client/spec/gloas"
 	"github.com/attestantio/go-eth2-client/spec/phase0"
 	"github.com/flashbots/mev-boost/config"
 	"github.com/flashbots/mev-boost/server/types"
@@ -93,16 +94,32 @@ func (r gloasRoute) delegatedBody(prefix, contentType string, prefs *builderApiG
 	return json.Marshal(payload)
 }
 
+func (r gloasRoute) validateBid(log *logrus.Entry, relay types.RelayEntry, resp *relayResponse, parentHash, parentRoot string) *gloas.ExecutionPayloadBid {
+	if resp == nil || resp.status != http.StatusOK {
+		return nil
+	}
+	if resp.consensusVersion != "" && resp.consensusVersion != EthConsensusVersionGloas {
+		return nil
+	}
+
+	bid := logExecutionPayloadBid(log, relay, resp)
+	if bid == nil || bid.Slot != r.proposal.slot {
+		return nil
+	}
+	if !strings.EqualFold(bid.ParentBlockHash.String(), parentHash) ||
+		!strings.EqualFold(bid.ParentBlockRoot.String(), parentRoot) {
+		return nil
+	}
+	return bid
+}
+
 // Return the winning response intact. The beacon node checks consensus validity.
 func (r gloasRoute) bestBid(log *logrus.Entry, responses []*relayResponse, hash, root string, limit phase0.Gwei) *relayResponse {
 	var best *relayResponse
 	var highest phase0.Gwei
 	for i, resp := range responses {
-		if resp == nil || resp.status != http.StatusOK || (resp.consensusVersion != "" && resp.consensusVersion != EthConsensusVersionGloas) {
-			continue
-		}
-		bid := logExecutionPayloadBid(log, r.relays[i].RelayEntry, resp)
-		if bid == nil || bid.Slot != r.proposal.slot || !strings.EqualFold(bid.ParentBlockHash.String(), hash) || !strings.EqualFold(bid.ParentBlockRoot.String(), root) {
+		bid := r.validateBid(log, r.relays[i].RelayEntry, resp, hash, root)
+		if bid == nil {
 			continue
 		}
 		value := bid.Value + min(bid.ExecutionPayment, limit, math.MaxUint64-bid.Value)
