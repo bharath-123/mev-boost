@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"math"
 	"net/http"
 	"testing"
@@ -173,6 +174,41 @@ func TestDelegatedBidFiltering(t *testing.T) {
 	be.relays[3].OverrideHandleGetExecutionPayloadBid(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "invalid") })
 	be.relays[4].OverrideHandleGetExecutionPayloadBid(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusUnauthorized) })
 	require.Equal(t, 204, request())
+}
+
+func TestDelegatedPreferencesWithFullCache(t *testing.T) {
+	be := newTestBackend(t, 1, time.Second)
+	key := newDelegate(t)
+	require.NoError(t, be.boost.UpdateConfig(be.boost.relayConfigs, 950, 2000, nil, key))
+	caps := &be.boost.payments
+	for i := range maxPaymentCaps {
+		p := proposal{proposer: phase0.BLSPubKey{byte(i), byte(i >> 8)}, slot: 3}
+		require.NoError(t, caps.remember(p, 1, phase0.Gwei(i)))
+	}
+	before := maps.Clone(caps.entries)
+	require.Len(t, before, maxPaymentCaps)
+
+	proposer := newTestProposer(t)
+	pub := key.PublicKey()
+	prefs := &builderApiGloas.BuilderPreferencesRequest{
+		Auth:        proposer.signAuth(t, pub[:], 2),
+		Preferences: &builderApiGloas.BuilderPreferences{MaxExecutionPayment: 42},
+	}
+	var received builderApiGloas.BuilderPreferencesRequest
+	be.relays[0].OverrideHandleSubmitBuilderPreferences(func(w http.ResponseWriter, r *http.Request) {
+		if err := json.NewDecoder(r.Body).Decode(&received); err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		w.WriteHeader(http.StatusAccepted)
+	})
+	path := "/eth/v1/builder/builder_preferences/" + proposer.pubkey
+	rr := be.request(t, http.MethodPost, path, gloasHeader(MediaTypeJSON, "", 600), prefs)
+	require.Equal(t, http.StatusAccepted, rr.Code, rr.Body.String())
+	require.Equal(t, 1, be.relays[0].GetRequestCount(path))
+	require.Equal(t, prefs.Preferences, received.Preferences)
+	require.Equal(t, prefs.Auth.Message.Slot, received.Auth.Message.Slot)
+	require.Equal(t, before, caps.entries)
 }
 
 func TestPaymentCaps(t *testing.T) {

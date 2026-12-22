@@ -204,12 +204,11 @@ func (m *BoostService) handleSubmitBuilderPreferences(w http.ResponseWriter, req
 	})
 
 	if route.delegation != nil {
-		if err := m.payments.remember(route.proposal, currentSlot, prefs.Preferences.MaxExecutionPayment); err != nil {
-			status := http.StatusBadRequest
-			if errors.Is(err, errCapsFull) {
-				status = http.StatusServiceUnavailable
-			}
-			m.respondGloasError(w, log, params.PathSubmitBuilderPreferences, status, err)
+		err := m.payments.remember(route.proposal, currentSlot, prefs.Preferences.MaxExecutionPayment)
+		if errors.Is(err, errCapsFull) {
+			log.Warn("payment cache full, forwarding builder preferences without caching the execution payment cap")
+		} else if err != nil {
+			m.respondGloasError(w, log, params.PathSubmitBuilderPreferences, http.StatusBadRequest, err)
 			return
 		}
 	}
