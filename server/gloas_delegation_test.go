@@ -17,6 +17,8 @@ import (
 	"github.com/flashbots/mev-boost/config"
 	"github.com/flashbots/mev-boost/server/types"
 	gloasAPI "github.com/flashbots/mev-boost/server/types/gloas"
+	"github.com/sirupsen/logrus"
+	logtest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/stretchr/testify/require"
 )
 
@@ -31,6 +33,8 @@ func TestDelegatedAuction(t *testing.T) {
 	for _, encoding := range []string{MediaTypeJSON, MediaTypeOctetStream} {
 		t.Run(encoding, func(t *testing.T) {
 			be := newTestBackend(t, 3, time.Second)
+			logger, logs := logtest.NewNullLogger()
+			be.boost.log = logrus.NewEntry(logger)
 			setDistinctAuthData(be)
 			proposer := newTestProposer(t)
 			key := newDelegate(t)
@@ -94,6 +98,16 @@ func TestDelegatedAuction(t *testing.T) {
 				return result.Data.Message.Value
 			}
 			require.Equal(t, phase0.Gwei(60), get(), "without a cap 60 + 80 beats 100")
+			var winners []*logrus.Entry
+			for _, entry := range logs.AllEntries() {
+				if entry.Message == "best delegated bid" {
+					winners = append(winners, entry)
+				}
+			}
+			require.Len(t, winners, 1)
+			require.Equal(t, relays[2].RelayEntry.GetURI(""), winners[0].Data["relay"])
+			require.Equal(t, phase0.Gwei(140), winners[0].Data["rankingValueGwei"])
+			require.Equal(t, testParentHash, winners[0].Data["blockHash"])
 			rr := be.requestBytes(t, http.MethodPost, prefPath, gloasHeader(encoding, "", 600), prefBody)
 			require.Equal(t, http.StatusAccepted, rr.Code, rr.Body.String())
 			prefs.Preferences.MaxExecutionPayment = 90
@@ -101,6 +115,15 @@ func TestDelegatedAuction(t *testing.T) {
 			require.Equal(t, http.StatusBadRequest, rr.Code)
 			require.NoError(t, be.boost.UpdateConfig(relays[:1], 950, 2000, mux, key))
 			require.Equal(t, phase0.Gwei(100), get(), "after reload 60 + 20 loses to 100")
+			winners = nil
+			for _, entry := range logs.AllEntries() {
+				if entry.Message == "best delegated bid" {
+					winners = append(winners, entry)
+				}
+			}
+			require.Len(t, winners, 2)
+			require.Equal(t, relays[1].RelayEntry.GetURI(""), winners[1].Data["relay"])
+			require.Equal(t, phase0.Gwei(100), winners[1].Data["rankingValueGwei"])
 			require.Zero(t, be.relays[0].GetRequestCount(path))
 			require.Zero(t, be.relays[0].GetRequestCount(prefPath))
 			for _, i := range []int{1, 2} {

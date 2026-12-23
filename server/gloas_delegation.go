@@ -115,6 +115,8 @@ func (r gloasRoute) validateBid(log *logrus.Entry, relay types.RelayEntry, resp 
 func (r gloasRoute) bestBid(log *logrus.Entry, responses []*relayResponse, hash, root string, limit phase0.Gwei) *relayResponse {
 	var best *relayResponse
 	var highest phase0.Gwei
+	var winner types.RelayEntry
+	var blockHash string
 	for i, resp := range responses {
 		bid := r.validateBid(log, r.relays[i].RelayEntry, resp, hash, root)
 		if bid == nil {
@@ -123,7 +125,16 @@ func (r gloasRoute) bestBid(log *logrus.Entry, responses []*relayResponse, hash,
 		value := bid.Value + min(bid.ExecutionPayment, limit, math.MaxUint64-bid.Value)
 		if best == nil || value > highest {
 			best, highest = resp, value
+			winner = r.relays[i].RelayEntry
+			blockHash = bid.BlockHash.String()
 		}
+	}
+	if best != nil {
+		log.WithFields(logrus.Fields{
+			"relay":            winner.GetURI(""),
+			"blockHash":        blockHash,
+			"rankingValueGwei": highest,
+		}).Info("best delegated bid")
 	}
 	return best
 }
